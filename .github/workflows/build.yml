@@ -3,7 +3,6 @@ name: Build APK
 on:
   push:
     branches: [ main, master ]
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -11,6 +10,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Extract app.zip
+        run: |
+          mkdir -p /tmp/x
+          unzip -q app.zip -d /tmp/x
+          S=$(find /tmp/x -name settings.gradle.kts | head -1)
+          if [ -n "$S" ]; then
+            ROOT=$(dirname "$S")
+          else
+            M=$(find /tmp/x -name build.gradle.kts | head -1)
+            rm -rf app && mkdir app
+            cp -r "$(dirname "$M")"/. app/
+            ROOT=.
+          fi
+          echo "ROOT=$ROOT" >> $GITHUB_ENV
+          ls -R "$ROOT" | head -50
 
       - uses: actions/setup-java@v4
         with:
@@ -22,9 +37,9 @@ jobs:
           gradle-version: 8.7
 
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: gradle -p "$ROOT" assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
           name: ReelsPlayer-debug-apk
-          path: app/build/outputs/apk/debug/*.apkw
+          path: ${{ env.ROOT }}/app/build/outputs/apk/debug/*.apk
